@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:repository_template/common/colors/app_colors.dart';
 import 'package:repository_template/common/typography/app_typography.dart';
+import 'package:repository_template/data/remote_datasource/remote_datasource.dart';
 import 'package:repository_template/domain/entites/todo_entity.dart';
 import 'package:repository_template/ui/screens/todo/todo_screen.dart';
+import 'package:repository_template/ui/uikit/currency.widget.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -15,13 +17,16 @@ class _MainScreenState extends State<MainScreen> {
   final List<TodoEntity> _todos = [];
   int _nextId = 0;
 
+  @override
+  void initState() {
+    super.initState();
+  }
+
   void _addTodo() => _openTodoScreen();
 
   Future<void> _openTodoScreen({TodoEntity? todo}) async {
     final result = await Navigator.of(context).push<TodoEntity>(
-      MaterialPageRoute(
-        builder: (_) => TodoInfoScreen(todo: todo),
-      ),
+      MaterialPageRoute(builder: (_) => TodoInfoScreen(todo: todo)),
     );
 
     if (result == null) return;
@@ -80,52 +85,96 @@ class _MainScreenState extends State<MainScreen> {
           ),
         ],
       ),
-      body: _todos.isEmpty
-          ? const Center(
-              child: Text(
-                'Нет задач.\nНажмите + чтобы добавить.',
-                style: AppTypography.regular14,
-                textAlign: TextAlign.center,
-              ),
-            )
-          : ListView.builder(
-              itemCount: _todos.length,
-              itemBuilder: (context, index) {
-                final todo = _todos[index];
-                return Dismissible(
-                  key: ValueKey(todo.id),
-                  direction: DismissDirection.endToStart,
-                  background: Container(
-                    alignment: Alignment.centerRight,
-                    padding: const EdgeInsets.only(right: 20),
-                    color: Colors.red,
-                    child: const Icon(Icons.delete, color: AppColors.white),
-                  ),
-                  onDismissed: (_) => _deleteTodo(index),
-                  child: ListTile(
-                    onTap: () => _openTodoScreen(todo: todo),
-                    leading: Checkbox(
-                      value: todo.isCompleted,
-                      onChanged: (_) => _toggleTodo(index),
-                      checkColor: AppColors.black,
-                      activeColor: AppColors.white,
-                      side: const BorderSide(color: AppColors.white),
+      body: Column(
+        children: [
+          /// 🔹 Список задач
+          Expanded(
+            child: _todos.isEmpty
+                ? const Center(
+                    child: Text(
+                      'Нет задач.\nНажмите + чтобы добавить.',
+                      style: AppTypography.regular14,
+                      textAlign: TextAlign.center,
                     ),
-                    title: Text(
-                      todo.title,
-                      style: AppTypography.regular14.copyWith(
-                        decoration: todo.isCompleted
-                            ? TextDecoration.lineThrough
-                            : TextDecoration.none,
-                        color: todo.isCompleted
-                            ? AppColors.gray
-                            : AppColors.white,
-                      ),
-                    ),
+                  )
+                : ListView.builder(
+                    itemCount: _todos.length,
+                    itemBuilder: (context, index) {
+                      final todo = _todos[index];
+                      return Dismissible(
+                        key: ValueKey(todo.id),
+                        direction: DismissDirection.endToStart,
+                        background: Container(
+                          alignment: Alignment.centerRight,
+                          padding: const EdgeInsets.only(right: 20),
+                          color: Colors.red,
+                          child: const Icon(
+                            Icons.delete,
+                            color: AppColors.white,
+                          ),
+                        ),
+                        onDismissed: (_) => _deleteTodo(index),
+                        child: ListTile(
+                          onTap: () => _openTodoScreen(todo: todo),
+                          leading: Checkbox(
+                            value: todo.isCompleted,
+                            onChanged: (_) => _toggleTodo(index),
+                            checkColor: AppColors.black,
+                            activeColor: AppColors.white,
+                            side: const BorderSide(color: AppColors.white),
+                          ),
+                          title: Text(
+                            todo.title,
+                            style: AppTypography.regular14.copyWith(
+                              decoration: todo.isCompleted
+                                  ? TextDecoration.lineThrough
+                                  : TextDecoration.none,
+                              color: todo.isCompleted
+                                  ? AppColors.gray
+                                  : AppColors.white,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
+          ),
+
+          FutureBuilder(
+            future: RemoteDataSource.fetchCurrencyCourse(),
+            builder: (_, snapshot) {
+              if (!snapshot.hasData) {
+                return const CircularProgressIndicator();
+              }
+
+              final data = snapshot.data;
+
+              if (data == null) {
+                return Text(
+                  'Ошибка загрузки данных',
+                  style: AppTypography.regular14.copyWith(color: Colors.white),
                 );
-              },
-            ),
+              }
+
+              return SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final conversionRate in data.conversionRates ?? [])
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                        child: CurrencyWidget(
+                          conversationRate: conversionRate,
+                          conversionRateModel: null,
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 }
